@@ -43,8 +43,8 @@ fyp/
 - **Manager**: Full access to BI Dashboard, User Management, Catalog & Cost/Margin edits, Stock Audit Adjustments, POS, and Customer point adjustments.
 - **Normal Staff**: Opens directly on Point of Sale; BI Dashboard and User Management are blocked (`403` / redirected), catalog is view-only without cost/margin columns, and inventory allows Restock/Return movements only.
 - *Upgrading from an older local run?* Delete `retail_fyp.db` before restarting `python app.py` so SQLAlchemy creates the new `users` table and cashier columns cleanly.
--UserName :"Manager1" PS:"P@ss1234" Manager role
--UserName :"Staff1" PS:"P@ss1234" staff role
+- UserName :"Manager1" PS:"P@ss1234" Manager role
+- UserName :"Staff1" PS:"P@ss1234" staff role
 
 ## How to Run in VS Code
 
