@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Receipt {{ sale.receipt_number }} — Meridian Retail{% endblock %}
+{% block header_title %}Sales Receipt{% endblock %}
+
+{% block content %}
+<div class="mx-auto panel-card p-4 receipt-sheet" style="max-width: 460px">
+  <div class="text-center border-bottom pb-3 mb-3">
+    <h2 class="h5 fw-bold mb-1">Meridian Retail</h2>
+    <div class="small text-secondary">420 Market Street · San Francisco, CA</div>
+    <div class="font-mono-num small mt-2 fw-semibold">Receipt {{ sale.receipt_number }}</div>
+    <div class="font-mono-num small text-secondary">{{ sale.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</div>
+  </div>
+
+  <div class="d-flex justify-content-between small mb-3">
+    <div>
+      <div><span class="text-secondary">Customer:</span> <strong>{{ sale.customer.name if sale.customer else "Walk-in Guest" }}</strong></div>
+      {% if sale.cashier_name %}
+        <div><span class="text-secondary">Served by:</span> <strong>{{ sale.cashier_name }}</strong></div>
+      {% endif %}
+    </div>
+    <div><span class="text-secondary">Payment:</span> <strong>{{ sale.payment_method }}</strong></div>
+  </div>
+
+  <div class="border-top border-bottom py-3 mb-3">
+    {% for item in sale.items %}
+      <div class="d-flex justify-content-between small mb-2">
+        <div>
+          <div class="fw-medium">{{ item.product_name }}</div>
+          <div class="font-mono-num text-secondary">{{ item.sku }} · {{ item.quantity }} &times; ${{ "%.2f"|format(item.unit_price) }}</div>
+        </div>
+        <div class="font-mono-num fw-semibold">${{ "%.2f"|format(item.line_total) }}</div>
+      </div>
+    {% endfor %}
+  </div>
+
+  <div class="small mb-3">
+    <div class="d-flex justify-content-between text-secondary mb-1">
+      <span>Subtotal</span>
+      <span class="font-mono-num">${{ "%.2f"|format(sale.subtotal) }}</span>
+    </div>
+    {% if sale.discount_amount > 0 %}
+      <div class="d-flex justify-content-between text-success mb-1">
+        <span>Loyalty Discount ({{ sale.points_redeemed }} pts)</span>
+        <span class="font-mono-num">-${{ "%.2f"|format(sale.discount_amount) }}</span>
+      </div>
+    {% endif %}
+    <div class="d-flex justify-content-between text-secondary mb-2">
+      <span>Sales Tax (6%)</span>
+      <span class="font-mono-num">${{ "%.2f"|format(sale.tax_amount) }}</span>
+    </div>
+    <div class="d-flex justify-content-between fw-bold fs-5 border-top pt-2">
+      <span>Total Paid</span>
+      <span class="font-mono-num">${{ "%.2f"|format(sale.total_amount) }}</span>
+    </div>
+  </div>
+
+  {% if sale.customer_id %}
+    <div class="bg-light rounded p-2 d-flex justify-content-between small mb-3">
+      <span>Loyalty Points Earned</span>
+      <strong class="font-mono-num text-primary">+{{ sale.points_earned }} pts</strong>
+    </div>
+  {% endif %}
+
+  <div class="d-flex justify-content-end gap-2 no-print pt-2 border-top">
+    <button type="button" id="printReceiptBtn" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-printer me-1"></i>Print Receipt
+    </button>
+    <a href="{{ url_for('pos_view') }}" class="btn btn-primary btn-sm">Back to POS</a>
+  </div>
+</div>
+{% endblock %}

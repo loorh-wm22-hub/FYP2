@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Point of Sale — Meridian Retail{% endblock %}
+{% block header_title %}Point of Sale{% endblock %}
+
+{% block content %}
+<ul class="nav nav-tabs mb-3" role="tablist">
+  <li class="nav-item">
+    <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#posTerminalTab" type="button">
+      Checkout Terminal
+    </button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link" data-bs-toggle="tab" data-bs-target="#posHistoryTab" type="button">
+      Transaction History ({{ sales|length }})
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content">
+  <!-- Checkout Terminal -->
+  <div class="tab-pane fade show active" id="posTerminalTab">
+    <div class="row g-4 align-items-start">
+      <div class="col-12 col-lg-7 col-xl-8">
+        <div class="panel-card p-4">
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <input id="posSearchInput" type="search" class="form-control form-control-sm" style="max-width: 320px" placeholder="Search SKU or product name..." />
+            <select id="posCategorySelect" class="form-select form-select-sm" style="max-width: 210px">
+              <option value="ALL">All Categories</option>
+              {% for cat in categories %}
+                <option value="{{ cat }}">{{ cat }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="row g-2" id="posProductGrid">
+            {% for p in products %}
+              <div class="col-12 col-sm-6 col-xl-4 pos-card-wrapper" data-search="{{ (p.sku ~ ' ' ~ p.name ~ ' ' ~ p.category)|lower }}" data-category="{{ p.category }}">
+                <button
+                  type="button"
+                  class="pos-product-btn"
+                  data-id="{{ p.id }}"
+                  data-sku="{{ p.sku }}"
+                  data-name="{{ p.name }}"
+                  data-price="{{ p.selling_price }}"
+                  data-stock="{{ p.stock_qty }}"
+                  {% if p.stock_qty <= 0 %}disabled{% endif %}
+                >
+                  <div class="small font-mono-num text-secondary">{{ p.sku }}</div>
+                  <div class="fw-semibold small mt-1">{{ p.name }}</div>
+                  <div class="small text-secondary mb-2">{{ p.category }}</div>
+                  <div class="d-flex justify-content-between align-items-baseline border-top pt-2">
+                    <span class="fw-bold font-mono-num">${{ "%.2f"|format(p.selling_price) }}</span>
+                    <span class="small font-mono-num {% if p.stock_qty <= 0 %}text-danger{% elif p.stock_qty <= p.reorder_level %}text-warning-emphasis{% else %}text-secondary{% endif %}">
+                      {% if p.stock_qty <= 0 %}Out of stock{% else %}{{ p.stock_qty }} {{ p.unit }}{% endif %}
+                    </span>
+                  </div>
+                </button>
+              </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Order Cart -->
+      <div class="col-12 col-lg-5 col-xl-4">
+        <div class="panel-card p-4">
+          <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+            <h2 class="h6 fw-bold mb-0"><i class="bi bi-bag me-2"></i>Current Order</h2>
+            <button type="button" id="clearCartBtn" class="btn btn-link btn-sm text-decoration-none text-secondary p-0">Clear</button>
+          </div>
+
+          <div class="mb-3">
+            <label for="posCustomerSelect" class="form-label small fw-medium">Customer Profile &amp; Loyalty</label>
+            <select id="posCustomerSelect" class="form-select form-select-sm">
+              <option value="" data-points="0">Walk-in Guest (No Loyalty)</option>
+              {% for c in customers %}
+                <option value="{{ c.id }}" data-points="{{ c.loyalty_points }}">
+                  {{ c.name }} · {{ c.loyalty_points }} pts ({{ c.phone }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div id="redeemPointsBox" class="bg-light rounded p-2 mb-3 d-none small">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span>Available Points</span>
+              <strong class="font-mono-num text-primary" id="custPointsDisplay">0 pts</strong>
+            </div>
+            <div class="d-flex justify-content-between align-items-center gap-2">
+              <label for="redeemPointsInput" class="mb-0 text-secondary">Redeem (100 = $1)</label>
+              <input id="redeemPointsInput" type="number" min="0" step="50" value="0" class="form-control form-control-sm text-end font-mono-num" style="width: 90px" />
+            </div>
+          </div>
+
+          <div id="cartItemsContainer" class="mb-3">
+            <div class="text-center text-secondary small py-4 border rounded">
+              Click products on the left to add them to the order.
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="posPaymentMethod" class="form-label small fw-medium">Payment Method</label>
+            <select id="posPaymentMethod" class="form-select form-select-sm">
+              <option value="Card">Card</option>
+              <option value="Cash">Cash</option>
+              <option value="E-Wallet">E-Wallet</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+            </select>
+          </div>
+
+          <div class="border-top pt-3 small d-flex flex-column gap-1">
+            <div class="d-flex justify-content-between text-secondary">
+              <span>Subtotal</span>
+              <span class="font-mono-num" id="cartSubtotal">$0.00</span>
+            </div>
+            <div class="d-flex justify-content-between text-success d-none" id="cartDiscountRow">
+              <span>Loyalty Discount</span>
+              <span class="font-mono-num" id="cartDiscount">-$0.00</span>
+            </div>
+            <div class="d-flex justify-content-between text-secondary">
+              <span>Sales Tax (6%)</span>
+              <span class="font-mono-num" id="cartTax">$0.00</span>
+            </div>
+            <div class="d-flex justify-content-between fw-bold fs-6 pt-2 border-top mt-2">
+              <span>Total Due</span>
+              <span class="font-mono-num" id="cartTotal">$0.00</span>
+            </div>
+          </div>
+
+          <div id="posErrorAlert" class="alert alert-danger py-2 small mt-3 d-none" role="alert"></div>
+
+          <button type="button" id="completeSaleBtn" class="btn btn-primary w-100 mt-3 fw-semibold" disabled>
+            Complete Sale
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transaction History -->
+  <div class="tab-pane fade" id="posHistoryTab">
+    <div class="panel-card p-4">
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light small text-secondary">
+            <tr>
+              <th>Receipt #</th>
+              <th>Date &amp; Time</th>
+              <th>Customer</th>
+              <th>Cashier</th>
+              <th>Payment</th>
+              <th class="text-end">Total</th>
+              <th class="text-end">Receipt</th>
+            </tr>
+          </thead>
+          <tbody class="small">
+            {% for sale in sales %}
+              <tr>
+                <td class="font-mono-num fw-semibold">{{ sale.receipt_number }}</td>
+                <td class="font-mono-num text-secondary">{{ sale.created_at.strftime("%Y-%m-%d %H:%M") }}</td>
+                <td>{{ sale.customer.name if sale.customer else "Walk-in Guest" }}</td>
+                <td class="text-secondary">{{ sale.cashier_name or "Store Staff" }}</td>
+                <td>{{ sale.payment_method }}</td>
+                <td class="text-end font-mono-num fw-semibold">${{ "%.2f"|format(sale.total_amount) }}</td>
+                <td class="text-end">
+                  <a href="{{ url_for('receipt_view', sale_id=sale.id) }}" class="btn btn-outline-primary btn-sm">View</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pos.js') }}"></script>
+{% endblock %}

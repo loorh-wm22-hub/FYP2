@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block title %}BI Dashboard — Meridian Retail{% endblock %}
+{% block header_title %}BI Dashboard{% endblock %}
+
+{% block content %}
+<!-- KPI Summary Row -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="panel-card p-3 h-100">
+      <div class="small text-secondary fw-medium">Total Sales Revenue</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">${{ "%.2f"|format(bi.total_revenue) }}</div>
+      <div class="small text-secondary mt-2 font-mono-num">
+        {{ bi.total_transactions }} orders · Avg ${{ "%.2f"|format(bi.average_order_value) }}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="panel-card p-3 h-100">
+      <div class="small text-secondary fw-medium">Current Month Sales</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">${{ "%.2f"|format(bi.current_month_revenue) }}</div>
+      <div class="small mt-2">
+        {% if bi.month_over_month_percent is not none %}
+          <span class="{% if bi.month_over_month_percent >= 0 %}text-success{% else %}text-danger{% endif %} fw-medium font-mono-num">
+            {{ "+" if bi.month_over_month_percent >= 0 else "" }}{{ bi.month_over_month_percent }}% vs previous month
+          </span>
+        {% else %}
+          <span class="text-secondary">Current active month</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="panel-card p-3 h-100">
+      <div class="small text-secondary fw-medium">Inventory Retail Value</div>
+      <div class="fs-3 fw-bold font-mono-num mt-1">${{ "%.2f"|format(bi.inventory_retail_value) }}</div>
+      <div class="small text-secondary mt-2 font-mono-num">
+        Cost ${{ "%.2f"|format(bi.inventory_cost_value) }} · Margin {{ bi.gross_margin_percent }}%
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="panel-card p-3 h-100 d-flex flex-column justify-content-between">
+      <div>
+        <div class="small text-secondary fw-medium">Stock Attention Needed</div>
+        <div class="fs-3 fw-bold font-mono-num mt-1">{{ bi.low_stock_count + bi.out_of_stock_count }} SKUs</div>
+      </div>
+      <div class="d-flex justify-content-between align-items-center small mt-2">
+        <span class="font-mono-num">
+          <span class="text-danger fw-semibold">{{ bi.out_of_stock_count }} out</span> ·
+          <span class="text-warning-emphasis fw-semibold">{{ bi.low_stock_count }} low</span>
+        </span>
+        <a href="{{ url_for('inventory_view') }}" class="text-decoration-none fw-medium">Inspect &rarr;</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Monthly Trend Chart & Inventory Status Report -->
+<div class="row g-4 mb-4">
+  <div class="col-12 col-xl-8">
+    <div class="panel-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h2 class="h6 fw-bold mb-0">Monthly Sales Trends</h2>
+          <div class="small text-secondary">Last 6 months revenue and order volume</div>
+        </div>
+      </div>
+      <canvas id="monthlySalesChart" height="120"></canvas>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="panel-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-1">Inventory Status Report</h2>
+      <div class="small text-secondary mb-3">Across {{ total_skus }} active SKUs</div>
+
+      <div class="row g-2 text-center mb-4">
+        <div class="col-4">
+          <div class="bg-light rounded p-2">
+            <div class="small text-secondary">In Stock</div>
+            <div class="fs-5 fw-bold text-success font-mono-num">{{ bi.in_stock_count }}</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="bg-light rounded p-2">
+            <div class="small text-secondary">Low Stock</div>
+            <div class="fs-5 fw-bold text-warning-emphasis font-mono-num">{{ bi.low_stock_count }}</div>
+          </div>
+        </div>
+        <div class="col-4">
+          <div class="bg-light rounded p-2">
+            <div class="small text-secondary">Out</div>
+            <div class="fs-5 fw-bold text-danger font-mono-num">{{ bi.out_of_stock_count }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center small fw-semibold mb-2">
+        <span>Priority Reorder Queue</span>
+        <a href="{{ url_for('inventory_view') }}" class="text-decoration-none">View all</a>
+      </div>
+
+      {% if alert_products %}
+        <div class="list-group list-group-flush border-top">
+          {% for p in alert_products %}
+            <div class="list-group-item px-0 d-flex justify-content-between align-items-center small">
+              <div>
+                <div class="fw-medium">{{ p.name }}</div>
+                <div class="text-secondary font-mono-num">
+                  <span class="{% if p.stock_qty <= 0 %}text-danger{% else %}text-warning-emphasis{% endif %} fw-medium">
+                    {{ "Out of Stock" if p.stock_qty <= 0 else "Low Stock" }}
+                  </span>
+                  · {{ p.stock_qty }}/{{ p.reorder_level }} {{ p.unit }}
+                </div>
+              </div>
+              <a href="{{ url_for('inventory_view') }}" class="btn btn-outline-primary btn-sm">Restock</a>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="small text-secondary">All products are above reorder thresholds.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Best-Selling Products & Category Revenue -->
+<div class="row g-4">
+  <div class="col-12 col-xl-8">
+    <div class="panel-card p-4">
+      <h2 class="h6 fw-bold mb-1">Best-Selling Product Rankings</h2>
+      <div class="small text-secondary mb-3">Ranked by cumulative sales revenue</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead class="table-light small text-secondary">
+            <tr>
+              <th>Product</th>
+              <th class="text-end">Units Sold</th>
+              <th class="text-end">Revenue</th>
+              <th class="text-end">Est. Profit</th>
+              <th class="text-end">On Hand</th>
+            </tr>
+          </thead>
+          <tbody class="small">
+            {% for item in bi.top_products %}
+              <tr>
+                <td>
+                  <div class="fw-medium">{{ loop.index }}. {{ item.name }}</div>
+                  <div class="text-secondary font-mono-num">{{ item.sku }} · {{ item.category }}</div>
+                </td>
+                <td class="text-end font-mono-num">{{ item.units_sold }}</td>
+                <td class="text-end font-mono-num fw-semibold">${{ "%.2f"|format(item.revenue) }}</td>
+                <td class="text-end font-mono-num text-success">${{ "%.2f"|format(item.estimated_profit) }}</td>
+                <td class="text-end font-mono-num {% if item.stock_qty <= item.reorder_level %}text-danger fw-semibold{% endif %}">
+                  {{ item.stock_qty }}
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="5" class="text-center text-secondary py-4">No sales recorded yet.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-4">
+    <div class="panel-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-1">Category Revenue Breakdown</h2>
+      <div class="small text-secondary mb-3">Sales distribution across product categories</div>
+      <canvas id="categoryShareChart" height="190"></canvas>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script id="bi-chart-data" type="application/json">
+  {{ {"monthlyTrends": bi.monthly_trends, "categorySales": bi.category_sales} | tojson }}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}
